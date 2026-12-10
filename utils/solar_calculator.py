@@ -1,37 +1,40 @@
-def calc_financials(
-    annual_kwh,
-    elec_cost_per_kwh,
-    system_cost_per_watt,
-    installed_kwp
-):
+def calc_financials(capacity_kwp,
+                    specific_yield,
+                    elec_cost_per_kwh,
+                    system_cost_per_watt,
+                    degradation=0.005,
+                    lifetime_years=25):
+    """
+    Energy and money for a rooftop system, all derived from one capacity.
 
-    # Solar system practical performance ratio
-    performance_ratio = 0.8
+    Args:
+        capacity_kwp: installed DC capacity (from the panel layout)
+        specific_yield: kWh per kWp per year (PVGIS, losses included)
+        elec_cost_per_kwh: tariff in ₹/kWh
+        system_cost_per_watt: installed cost in ₹/Wp
+        degradation: yearly loss of panel output (0.5% is typical)
+        lifetime_years: period for lifetime savings
+    """
+    annual_kwh = capacity_kwp * specific_yield
+    total_cost = capacity_kwp * 1000 * system_cost_per_watt
+    annual_savings = annual_kwh * elec_cost_per_kwh
 
-    # Effective annual energy after losses
-    effective_annual_kwh = annual_kwh * performance_ratio
+    yearly = [annual_savings * (1 - degradation) ** y
+              for y in range(lifetime_years)]
+    cumulative, payback_years = 0.0, float("inf")
+    for year, saving in enumerate(yearly, start=1):
+        if saving <= 0:
+            break
+        if cumulative + saving >= total_cost:
+            payback_years = year - 1 + (total_cost - cumulative) / saving
+            break
+        cumulative += saving
 
-    # Calculate installation cost
-    total_cost = (
-        installed_kwp
-        * 1000
-        * system_cost_per_watt
-    )
-
-    # Calculate annual savings
-    annual_savings = (
-        effective_annual_kwh
-        * elec_cost_per_kwh
-    )
-
-    # Calculate payback period safely
-    if annual_savings == 0:
-        payback_years = float('inf')
-    else:
-        payback_years = total_cost / annual_savings
-
-    return (
-        total_cost,
-        annual_savings,
-        payback_years
-    )
+    return {
+        "annual_kwh": annual_kwh,
+        "total_cost": total_cost,
+        "annual_savings": annual_savings,
+        "payback_years": payback_years,
+        "lifetime_savings": sum(yearly),
+        "yearly_savings": yearly,
+    }

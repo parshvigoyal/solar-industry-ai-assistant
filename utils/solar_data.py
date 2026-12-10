@@ -1,87 +1,51 @@
-from pvlib.iotools import get_pvgis_hourly
 import requests
+
+PVGIS_URL = "https://re.jrc.ec.europa.eu/api/v5_2/PVcalc"
+
+
+def get_pvgis_yield(lat, lon, system_loss=14.0, timeout=20):
+    """
+    Annual PV output for 1 kWp at this location, from PVGIS (EU JRC).
+
+    PVGIS picks the best radiation database for the location and the optimal
+    tilt and azimuth, and accounts for temperature, angle-of-incidence and
+    system losses. Returns None if the service cannot be reached.
+
+    Returns:
+        dict with
+            specific_yield  kWh per kWp per year
+            monthly_kwh     list of 12 monthly kWh values for 1 kWp
+            tilt, azimuth   optimal angles in degrees (azimuth 0 = south)
+            database        radiation database PVGIS used
+    """
+    params = {
+        "lat": lat,
+        "lon": lon,
+        "peakpower": 1,
+        "loss": system_loss,
+        "optimalangles": 1,
+        "outputformat": "json",
+    }
+    try:
+        r = requests.get(PVGIS_URL, params=params, timeout=timeout)
+        r.raise_for_status()
+        data = r.json()
+        fixed = data["outputs"]["totals"]["fixed"]
+        monthly = [m["E_m"] for m in data["outputs"]["monthly"]["fixed"]]
+        mount = data["inputs"]["mounting_system"]["fixed"]
+        return {
+            "specific_yield": float(fixed["E_y"]),
+            "monthly_kwh": monthly,
+            "tilt": mount["slope"]["value"],
+            "azimuth": mount["azimuth"]["value"],
+            "database": data["inputs"]["meteo_data"]["radiation_db"],
+        }
+    except (requests.RequestException, KeyError, ValueError) as e:
+        print(f"PVGIS error: {e}")
+        return None
 
 
 def get_pvgis_irradiance(lat, lon):
-
-    # Choose PVGIS database according to location coverage
-    if 24 <= lat <= 50 and -125 <= lon <= -66:
-        raddatabase = 'PVGIS-NSRDB'
-
-    elif -60 <= lat <= 65 and -25 <= lon <= 45:
-        raddatabase = 'PVGIS-SARAH'
-
-    else:
-        # Global fallback database
-        raddatabase = 'PVGIS-ERA5'
-
-    try:
-
-        data, meta = get_pvgis_hourly(
-            latitude=lat,
-            longitude=lon,
-            start=2015,
-            end=2015,
-
-            # PVGIS database
-            raddatabase=raddatabase,
-
-            # Automatically optimize tilt
-            surface_tilt=0,
-            optimal_surface_tilt=True,
-
-            # South-facing panels
-            surface_azimuth=180,
-
-            # Enable PV calculation
-            pvcalculation=True,
-
-            # Base 1 kWp simulation
-            peakpower=1,
-
-            # Crystalline silicon panels
-            pvtechchoice='crystSi',
-
-            # Freestanding installation
-            mountingplace='free',
-
-            # Practical system losses
-            loss=10,
-
-            # Fixed tilt system
-            trackingtype=0,
-
-            optimalangles=False,
-
-            url='https://re.jrc.ec.europa.eu/api/v5_2/'
-        )
-
-        # Extract irradiance safely
-        if 'poa_global' in data.columns:
-            irradiance = data['poa_global'].sum()
-
-        elif 'E' in data.columns:
-            irradiance = data['E'].sum()
-
-        else:
-            irradiance = (
-                data
-                .select_dtypes(include='number')
-                .sum()
-                .max()
-            )
-
-        # Convert Wh → kWh
-        annual_irradiance_kwh = irradiance / 1000
-
-        return annual_irradiance_kwh
-
-    except requests.HTTPError as e:
-
-        print(f"PVGIS API error: {e}")
-        return None
-
-    except Exception as e:
-
-        print(f"Unexpected PVGIS error: {e}")
-        return None
+    """Backward-compatible: annual kWh per kWp, or None."""
+    result = get_pvgis_yield(lat, lon)
+    return result["specific_yield"] if result else None
