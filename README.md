@@ -3,6 +3,10 @@
 > ### AI-Powered Rooftop Solar Analysis & Financial Estimation Platform  
 > Built using **OpenCV, PVGIS and Streamlit**
 
+**Live app:** [parshvigoyal-solar-ai.streamlit.app](https://parshvigoyal-solar-ai.streamlit.app/)
+
+This is the first version of SolarIQ, rebuilt with classical OpenCV (no deep-learning model). The newer version, [SolarIQ Pro](https://github.com/parshvigoyal/solarIQ-pro-by-parshvi), lets you click a roof and segments it with MobileSAM.
+
 ---
 
 ## 🧭 Overview

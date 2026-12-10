@@ -184,6 +184,24 @@ uploaded_file = st.file_uploader(
     "📷 Upload Rooftop Image", type=["png", "jpg", "jpeg"])
 
 # ---------------------------------------------------
+# NUMBER FORMATS (short, so metrics never get cut off)
+# ---------------------------------------------------
+
+def inr(x):
+    """₹ in Indian units: ₹2.09 Cr, ₹46.9 L, ₹8,500."""
+    if abs(x) >= 1e7:
+        return f"₹{x / 1e7:,.2f} Cr"
+    if abs(x) >= 1e5:
+        return f"₹{x / 1e5:,.1f} L"
+    return f"₹{x:,.0f}"
+
+
+def energy(kwh):
+    """kWh below 100,000, MWh above."""
+    return f"{kwh / 1000:,.0f} MWh" if kwh >= 1e5 else f"{kwh:,.0f} kWh"
+
+
+# ---------------------------------------------------
 # CACHED WORK
 # ---------------------------------------------------
 
@@ -251,7 +269,7 @@ def build_recommendations(r, fin, pv):
             verdict = ("strong" if pb <= 5 else
                        "reasonable" if pb <= 8 else "slow")
             lines.append(f"- Payback in **{pb:.1f} years** ({verdict}).")
-        lines.append(f"- About ₹{fin['lifetime_savings']:,.0f} saved over "
+        lines.append(f"- About {inr(fin['lifetime_savings'])} saved over "
                      "25 years at today's tariff.")
         lines.append("- PM Surya Ghar and state subsidies can cut the "
                      "upfront cost for homes; check eligibility.")
@@ -317,10 +335,10 @@ if uploaded_file:
 
     st.markdown("## ⚡ Solar Potential & Financial Insights")
     m1, m2, m3, m4 = st.columns(4)
-    m1.metric("☀️ Annual energy", f"{fin['annual_kwh']:,.0f} kWh")
+    m1.metric("☀️ Annual energy", energy(fin["annual_kwh"]))
     m1.caption(f"{specific_yield:,.0f} kWh per kWp")
-    m2.metric("💰 Installation cost", f"₹{fin['total_cost']:,.0f}")
-    m3.metric("📈 Annual savings", f"₹{fin['annual_savings']:,.0f}")
+    m2.metric("💰 Installation cost", inr(fin["total_cost"]))
+    m3.metric("📈 Annual savings", inr(fin["annual_savings"]))
     pb = fin["payback_years"]
     m4.metric("⏳ Payback", f"{pb:.1f} years" if math.isfinite(pb) else "—")
 
