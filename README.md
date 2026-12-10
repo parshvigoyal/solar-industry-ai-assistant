@@ -1,7 +1,7 @@
 # 🌞 Solar Industry AI Assistant
 
 > ### AI-Powered Rooftop Solar Analysis & Financial Estimation Platform  
-> Built using **OpenCV, PVGIS, Streamlit, and Generative AI**
+> Built using **OpenCV, PVGIS and Streamlit**
 
 ---
 
@@ -73,194 +73,89 @@ Users provide:
 
 ---
 
-## 3️⃣ Rooftop Segmentation (OpenCV)
+## 3️⃣ Set the Image Scale
 
-The system:
+Areas are only as good as the scale, so the app asks for it:
 
-- Converts image to grayscale
-- Detects rooftop edges
-- Extracts rooftop contours
-- Generates rooftop segmentation mask
-- Estimates usable rooftop area
+📏 **Map zoom level** (Google Maps / Bing / OpenStreetMap screenshots)  
+→ converted to metres per pixel for your latitude and screen scaling
 
----
-
-## 4️⃣ PVGIS Solar Irradiance Analysis
-
-Using latitude & longitude, the project fetches:
-
-☀️ Location-based hourly solar irradiance data  
-from:
-
-### PVGIS (Photovoltaic Geographical Information System)
-
-This helps estimate realistic solar generation.
+📏 **Metres per pixel** (drone or other imagery)
 
 ---
 
-## 5️⃣ Solar Energy Estimation
+## 4️⃣ Rooftop & Obstacle Detection (OpenCV)
 
-Using:
+A classical computer-vision pipeline, no deep-learning model:
 
-- Usable rooftop area
-- Irradiance data
-- Solar panel assumptions
+1. **Edge-preserving smoothing** (bilateral filter) so concrete texture and stains stop looking like edges
+2. **Colour clustering** (k-means in CIE Lab): the cluster that dominates the centre of the image is the roof material; similar colours are merged in
+3. **Roof outline**: the main connected roof region with holes filled
+4. **Obstacles vs. stains**: anything inside the outline that is not roof material is tested on colour contrast and edge sharpness. Skylights, water tanks, stair rooms and shadows become obstacles; soft, similar-coloured stains stay usable
+5. **Usable area**: roof minus an edge walkway and a clearance gap around every obstacle, with slivers too thin for a panel removed
+6. **Panel layout**: real-size modules (default 550 Wp, 2.278 × 1.134 m) packed on a grid aligned with the roof's main direction (found with `minAreaRect`), with row gaps for shading and cleaning
 
-the system estimates:
+Output: a panel-layout overlay, a colour-coded zone map, and roof / obstacle / usable areas in m².
 
-✅ Annual Solar Energy Generation (kWh)  
-✅ Possible Solar System Size (kWp)
+---
+
+## 5️⃣ PVGIS Solar Yield
+
+Using latitude & longitude, the app calls the **PVGIS PVcalc API** (EU Joint Research Centre), which returns:
+
+☀️ Annual and monthly output per kWp at the optimal tilt and azimuth, with temperature and system losses included
+
+If PVGIS cannot be reached, a typical Indian value of 1,450 kWh/kWp/year is used and the app says so.
 
 ---
 
 ## 6️⃣ Financial Analysis
 
-The project calculates:
+All figures come from one number, the installed capacity from the panel layout:
 
 💰 Installation Cost  
 📈 Annual Savings  
-⏳ ROI Payback Period
-
-to evaluate solar feasibility.
+⏳ Payback (with 0.5%/year panel degradation)  
+💵 25-year Savings
 
 ---
 
-## 7️⃣ AI Recommendation Engine
+## 7️⃣ Recommendations
 
-Using Hugging Face AI integration, the system generates:
-
-🤖 Installation Recommendations  
-🛠️ Maintenance Suggestions  
-📊 Financial Insights  
-☀️ Solar Deployment Guidance
+Rule-based recommendations built from the measured results: how much of the roof is usable, obstacles, the best tilt for the location, payback, and upkeep.
 
 ---
 
 ## 8️⃣ Interactive Visualization & Report
 
-The application displays:
-
-✅ Uploaded Rooftop Image  
-✅ Rooftop Segmentation Mask  
-✅ Solar Suitability Insights  
-✅ Financial Summary  
-✅ ROI Visualization Charts
-
-through an interactive Streamlit dashboard.
-
----
-
-# ⚡ Key Features
-
-## 🏠 Automated Rooftop Segmentation
-Uses OpenCV image processing to detect rooftop regions and estimate usable solar area automatically.
-
----
-
-## ☀️ PVGIS-Based Solar Irradiance Integration
-Fetches real solar irradiance data using geographic coordinates for realistic energy estimation.
-
----
-
-## 📊 Solar Potential Estimation
-Calculates:
-
-- Annual solar generation
-- Estimated system capacity
-- Solar suitability metrics
-
----
-
-## 💰 Financial & ROI Analysis
-Provides:
-
-- Installation cost estimation
-- Annual electricity savings
-- ROI payback analysis
-
----
-
-## 🤖 AI-Driven Recommendations
-Generates intelligent recommendations using Hugging Face AI APIs.
-
----
-
-## 🖥️ Interactive Streamlit Dashboard
-User-friendly interface for:
-- Image upload
-- Rooftop analysis
-- Result visualization
-- Financial insights
-
----
-
-## 📈 ROI Visualization
-Displays graphical ROI and solar performance insights for better decision making.
+✅ Panel layout overlay and zone map  
+✅ Roof, obstacle and usable areas  
+✅ Monthly generation chart  
+✅ Payback chart  
+✅ Downloadable text report
 
 ---
 
 # 🧠 Technologies Used
 
-## 👨‍💻 Core Technologies
-
-- Python 3
-- Streamlit
-- OpenCV
-- NumPy
-- PVLib
-- PVGIS API
-- Hugging Face API
-- Matplotlib
-- Git & GitHub
-
----
-
-# 🧠 AI & Data Technologies
-
 | Technology | Purpose |
 |---|---|
-| OpenCV | Rooftop segmentation |
-| PVGIS | Solar irradiance analysis |
-| Hugging Face | AI recommendations |
+| OpenCV | Roof segmentation, obstacle detection, panel packing |
+| NumPy | Image maths |
+| PVGIS API | Location-based solar yield |
 | Streamlit | Web application |
-| PVLib | PVGIS integration |
+| Matplotlib | Charts |
 
 ---
 
 # 📊 Core Calculations
 
-## ☀️ Annual Solar Energy
-
 ```text
-Annual Solar Energy =
-PVGIS Irradiance × Usable Rooftop Area × Panel Efficiency
-```
-
----
-
-## 💰 Installation Cost
-
-```text
-Installation Cost =
-Installed kWp × 1000 × System Cost per Watt
-```
-
----
-
-## 📈 Annual Savings
-
-```text
-Annual Savings =
-Annual Solar Energy × Electricity Cost
-```
-
----
-
-## ⏳ ROI Payback
-
-```text
-ROI =
-Installation Cost ÷ Annual Savings
+Capacity (kWp)      = Panels that fit × Panel rating (Wp) ÷ 1000
+Annual Energy (kWh) = Capacity × PVGIS yield (kWh per kWp per year)
+Installation Cost   = Capacity × 1000 × System cost per Wp
+Annual Savings      = Annual Energy × Electricity tariff
+Payback             = Year when cumulative savings reach the installation cost
 ```
 
 ---
@@ -272,7 +167,7 @@ Installation Cost ÷ Annual Savings
 - ☁️ Better Satellite Image Calibration
 - 📱 Mobile Responsive Dashboard
 - 🛰️ Advanced GIS Mapping
-- ☀️ Shadow & Orientation Analysis
+- ☀️ Shadow casting from obstacle heights
 - 📄 PDF Report Generation
 
 ---
@@ -294,4 +189,4 @@ https://parshvigoyal-solar-ai.streamlit.app/
 
 # ⭐ Final Project Summary
 
-> Solar Industry AI Assistant is an AI-powered rooftop solar analysis platform that combines OpenCV-based rooftop segmentation, PVGIS solar irradiance integration, financial ROI modeling, and AI-generated recommendations to help users evaluate rooftop solar installation potential through an interactive Streamlit dashboard.
+> Solar Industry AI Assistant is an AI-powered rooftop solar analysis platform that combines OpenCV rooftop and obstacle detection, real panel layout, PVGIS solar yield data, financial ROI modeling and data-driven recommendations to help users evaluate rooftop solar installation potential through an interactive Streamlit dashboard.
